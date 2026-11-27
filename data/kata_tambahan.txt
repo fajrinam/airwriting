@@ -1,0 +1,7 @@
+# Kata tambahan yang tidak ada di KBBI/korpus tetapi ingin dikenali program
+# (nama orang, nama tempat, singkatan, istilah). Satu kata per baris, huruf a-z saja.
+# Kata di sini tidak akan "dikoreksi" menjadi kata lain.
+unisan
+fikom
+gorontalo
+informatika

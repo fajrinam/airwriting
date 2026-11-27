@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Air Writing A–Z · Tulis huruf di udara</title>
+  <meta name="description" content="Menulis huruf A–Z di udara dengan jari telunjuk lewat kamera: deteksi gestur MediaPipe, pengenalan huruf CNN, koreksi kata baku (NLP), dan suara. Semua berjalan di browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314161c'/%3E%3Cpath d='M14 46 L26 18 L38 46 M19 35 H33' stroke='%235dcaa5' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='20' r='5' fill='%23afa9ec'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================== PANGGUNG KAMERA (HUD kaca) ===================== -->
+  <main class="stage">
+    <div class="viewport" id="viewport">
+      <canvas id="view" width="1280" height="720" aria-label="Tampilan kamera dan coretan"></canvas>
+      <video id="video" playsinline muted></video>
+
+      <div class="hud hud-tl">
+        <div class="pill" id="statePill"><span class="dot" id="stateDot"></span><span id="stateText">Siap</span></div>
+        <div class="pill warn hidden" id="noHandPill"><span class="ic">&#xea06;</span>Tangan tidak terlihat</div>
+        <div class="pill demo hidden" id="demoPill"><span class="ic">&#xebcb;</span>Mode demo</div>
+      </div>
+      <div class="hud hud-tr">
+        <div class="pill" id="fpsPill">-- fps</div>
+        <button class="pill icon-btn" id="soundBtn" title="Suara on/off (S)"><span class="ic" id="soundIcon">&#xeb51;</span></button>
+      </div>
+      <div class="toast hidden" id="toast"></div>
+      <div class="compose" id="compose"></div>
+
+      <!-- layar pembuka -->
+      <div class="intro" id="intro">
+        <div class="intro-card">
+          <div class="brand"><span class="ic brand-ic">&#xef08;</span>Air Writing</div>
+          <h1>Tulis huruf di udara dengan jari telunjuk</h1>
+          <p>Gestur dibaca oleh MediaPipe, huruf dikenali oleh CNN, lalu kata dikoreksi menjadi kata baku dan dibacakan.
+             Semua proses berjalan <b>di perangkat Anda</b>; video tidak dikirim ke mana pun.</p>
+          <div class="intro-gestures">
+            <span><span class="ic">&#xee94;</span>tulis</span><span><span class="ic">&#xee99;</span>angkat pena</span>
+            <span><span class="ic">&#xf091;</span>simpan huruf</span><span><span class="ic">&#xec2e;</span>selesai kata</span>
+          </div>
+          <div class="intro-actions">
+            <button class="btn primary" id="startBtn"><span class="ic">&#xea54;</span>Mulai kamera</button>
+            <button class="btn" id="demoBtn"><span class="ic">&#xebcb;</span>Coba mode demo</button>
+          </div>
+          <p class="intro-status" id="introStatus">Memuat model ...</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== SIDEBAR DASHBOARD ===================== -->
+  <aside class="sidebar">
+    <header class="side-head">
+      <span class="ic brand-ic">&#xef08;</span>
+      <div><div class="title">Air Writing</div><div class="sub">Huruf A–Z · koreksi kata baku</div></div>
+    </header>
+
+    <section class="card">
+      <h2><span class="ic">&#xef8e;</span>Status</h2>
+      <div class="status-row">
+        <span class="badge-state" id="stateBadge">Siap</span>
+        <div class="gesture-now"><span class="ic" id="gestureIcon"></span>
+          <div><div id="gestureLabel">Tidak ada gestur</div><div class="muted small" id="gestureSrc">deteksi -</div></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ic">&#xeb04;</span>Huruf disusun</h2>
+      <div class="chips" id="letterChips"><span class="muted small">Kepalkan tangan untuk menyimpan huruf</span></div>
+      <div class="suggest hidden" id="suggest"><span class="ic">&#xf6d7;</span><span id="suggestText"></span></div>
+    </section>
+
+    <section class="card word-card" id="wordCard">
+      <h2><span class="ic">&#xea67;</span>Kata terakhir</h2>
+      <div class="word-row">
+        <div class="word" id="wordFinal"></div>
+        <div class="speaker" id="speaker"><span class="ic">&#xeb4f;</span><span class="bars"><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="word-meta"><span class="badge" id="wordStatus"></span><span class="muted small" id="wordTrail"></span></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ic">&#xebea;</span>Riwayat</h2>
+      <div class="chips" id="history"><span class="muted small">Belum ada kata</span></div>
+    </section>
+
+    <section class="card" id="legendCard">
+      <h2><span class="ic">&#xea51;</span>Gestur</h2>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="card controls">
+      <div class="btn-row">
+        <button class="btn sm" id="btnLetter" title="Spasi"><span class="ic">&#xf091;</span>Simpan huruf</button>
+        <button class="btn sm" id="btnWord" title="Enter"><span class="ic">&#xec2e;</span>Selesai kata</button>
+        <button class="btn sm" id="btnUndo" title="Backspace"><span class="ic">&#xeb3b;</span>Undo</button>
+        <button class="btn sm" id="btnCsv" title="Unduh riwayat_kata.csv"><span class="ic">&#xebea;</span>Unduh CSV</button>
+        <button class="btn sm" id="btnReset" title="0">Reset</button>
+      </div>
+      <p class="muted tiny">Pintasan: Spasi simpan huruf · Enter selesai kata · Backspace undo · S suara · H legenda · 0 reset</p>
+    </section>
+
+    <footer class="muted tiny" id="footer">Model: memuat ...</footer>
+  </aside>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
